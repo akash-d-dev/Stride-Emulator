@@ -1,0 +1,16 @@
+# Changes take effect on the next launch. Coordinates are fractions of the landscape display.
+sdk = 'E:\Stride\sdk'
+avd = 'Stride'
+width = 1920
+height = 1080
+cores = 4
+memory_mb = 4096
+fps = 60
+gain = [0.45, 0.28]
+anchor = [0.5661,0.5526]
+stick = [0.2596,0.7885]
+radius = 0.09
+# main, secondary, scope, reload, jump, crouch, 1, 2, 3, 4
+points = [[0.8664,0.6289],[0.8163,0.756],[0.9727,0.5656],[0.9634,0.1901],[0.9741,0.655],[0.976,0.7488],[0.6307,0.4006],[0.9252,0.1853],[0.8998,0.0958],[0.8674,0.6311]]
+# Windows virtual keys: W A S D, left mouse, Tab, right mouse, R Space C 1 2 3 4
+keys = [87,65,83,68,1,9,2,82,32,67,49,50,51,52]

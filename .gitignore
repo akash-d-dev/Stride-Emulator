@@ -1,0 +1,12 @@
+/target/
+/sessions/
+/local/
+/lab/.gradle/
+/lab/build/
+/lab/local.properties
+*.log
+*.ini
+*.apk
+*.jks
+*.keystore
+
