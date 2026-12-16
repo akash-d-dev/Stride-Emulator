@@ -7,7 +7,7 @@ if(!(Test-Path $ownerFile) -or ([int](Get-Content $ownerFile -First 1)) -ne $own
     throw 'The server on port 5041 is not owned by Stride.'
 }
 if((Get-NetTCPConnection -LocalPort 5580 -State Listen -ErrorAction SilentlyContinue)){
-    if((Invoke-StrideAdb emu avd name | Select-Object -First 1) -ne 'Stride'){throw 'Not Stride'}
+    if((Invoke-StrideAdb emu avd name | Select-Object -First 1) -notin @('Stride','Stride36','Stride37')){throw 'Not Stride'}
     Invoke-StrideAdb emu kill
     Start-Sleep -Seconds 2
 }

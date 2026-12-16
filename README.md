@@ -1,6 +1,35 @@
 # Stride 0.2 • Windows Android Input Lab
 
-Stride is a native Windows controller, Android test device and local metrics recorder. The current integration targets the included Kotlin lab. Free Fire MAX gameplay, account eligibility and the effect of default aim assist remain unverified. No game, Google image, SDK or emulator binary is included in this repository.
+Stride is a native Windows controller, Android test device and local metrics recorder. The controller targets the included Kotlin lab. Free Fire MAX 2.136.1 reached interactive Training on Stride37 (Android 17) using normal clicks on the game controls. Android 15 and 16 crashed. See [current compatibility results](agent-guide/progress.md). No game, Google image, SDK or emulator binary is included in this repository.
+
+## Play Store compatibility checks
+
+Close any other Stride session before switching devices. Keep the controller off. Use the following commands individually in PowerShell from the repository root. On this PC the game is already installed on Stride37. Choose that device and skip the Store step to relaunch. If the game is running, use only Status, Observe or Exits.
+
+~~~powershell
+# Choose ONE guest. The original Stride AVD keeps its own installed apps.
+.\scripts\device.ps1 -SkipLab
+# Alternatively, the independent Android 16 Play guest requires API 36 x86_64.
+.\scripts\device.ps1 -Device Stride36
+# The isolated Android 17 guest uses cmdline-tools;22.0 and the API 37.0 x86_64 Play image.
+.\scripts\device.ps1 -Device Stride37
+
+# Open the official listing. Sign in and install directly in Play.
+.\scripts\free-fire-max.ps1 -Action Store
+.\scripts\free-fire-max.ps1 -Action Status
+.\scripts\free-fire-max.ps1 -Action Launch -ObserveSeconds 120
+# For an already running game, watch without launching or taking focus.
+.\scripts\free-fire-max.ps1 -Action Observe -ObserveSeconds 120
+# Check recent game exits before restarting the device.
+.\scripts\free-fire-max.ps1 -Action Exits
+
+# When finished, shut down the active Stride guest.
+.\scripts\stop.ps1
+~~~
+
+The AVDs share reserved ports and have separate data. Launch checks the installation, resolves the main activity and watches the original process. Confirm the visible screen separately. For a graphics comparison, add `-Gpu swiftshader` to the device command for one boot. The default remains host graphics. Stride disables the Pixel 6 simulated camera cutout after boot.
+
+On this PC only, `-Action Import` can install the three verified Google Play APKs from `local/play-max-2019118644/` on an empty Stride37. It refuses to replace an installation. It copies no user data or login state. A standalone base APK cannot replace this set. For other builds use the Store.
 
 ## Run on this PC
 
