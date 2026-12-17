@@ -11,3 +11,5 @@
 *.keystore
 
 /temp
+/profiles/free-fire-max.toml
+/profiles/*.tmp

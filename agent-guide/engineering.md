@@ -40,6 +40,9 @@ For integration checks, start with the default profile and a closed Stride devic
 .\scripts\device.ps1
 try {
     .\scripts\check-lab.ps1
+    .\scripts\check-lab.ps1 -Core
+    .\scripts\check-lab.ps1 -Drag
+    .\scripts\check-lab.ps1 -Trail
     .\scripts\soak.ps1 -Seconds 1802
 } finally {
     .\scripts\stop.ps1
@@ -47,3 +50,5 @@ try {
 ~~~
 
 The soak disables host presentation recording. Use the [README comparison procedure](../README.md#comparison-procedure) for passive player measurements.
+
+For a 30-minute active controller run use `target\release\stride.exe soak-core` instead of the idle soak. Run only one controller at a time on the dedicated lab. Expect 180 sequences, 21,600 mouse packets and 900 paired contacts at the supplied 1080p settings. Confirm the incident window is complete, check memory after warm-up and compare guest sequence gaps, stream dequeues and lifetimes. The brief core check expects 480 packets. Do not mix these tests with physical capture.

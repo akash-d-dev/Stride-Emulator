@@ -2,6 +2,11 @@ $ErrorActionPreference='Stop'
 . "$PSScriptRoot\max-exits.ps1"
 . "$PSScriptRoot\play-set.ps1"
 
+$memory=@(' 124 100 200 com.dts.freefiremax','MemAvailable:    201 kB','SwapFree: 0 kB')
+if((ConvertTo-StrideMemoryRow 124 10 $memory) -ne '10,124,100,200,201,0' -or
+    (ConvertTo-StrideMemoryRow 12 10 $memory) -or
+    (ConvertTo-StrideMemoryRow 124 10 ($memory -replace 'freefiremax','other'))){throw 'Invalid memory sample filtering'}
+
 # Two different reporters, including an unrelated package and a missing trace.
 $trace=@(
     '12-16 12:00:00.000 999 12 F DEBUG : pid: 21, tid: 12 >>> com.dts.freefiremax <<<'
@@ -25,6 +30,15 @@ $results=@(Get-StrideMaxExits $trace $info)
 if($results.Count -ne 4 -or $results[0] -notmatch 'Unity' -or $results[1] -notmatch 'ARM translator abort' -or
     $results[2] -notmatch 'No matching signature' -or $results[3] -notmatch 'No matching signature' -or
     $results -match 'private text'){throw 'Exit classification failed'}
+
+$trace37=@(
+    '12-17 18:41:37.359 13946 13946 F DEBUG   : pid: 3360, tid: 3894, name: UnityMain  >>> com.dts.freefiremax <<<'
+    '12-17 18:41:37.359 13946 13946 F DEBUG   : Abort message: frameworks/libs/binary_translation/base/mmap_posix.cc:128: CHECK failed'
+    '12-17 18:41:37.359 13946 13946 F DEBUG   : #06 pc 00000000003a9091 /system/lib64/libndk_translation.so (berberis::CodePool<berberis::ExecRegionAnonymousFactory>::Add(berberis::MachineCode*)+145)'
+)
+$info37=@('timestamp=2026-12-17 18:41:37.400 pid=3360 user=0','process=com.dts.freefiremax reason=5 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=6')
+if((Get-StrideMaxExits $trace37 $info37) -notmatch 'mapping translated code'){throw 'Android 17 native abort not classified'}
+if((Get-StrideMaxExits @() $info37) -notmatch 'No matching signature'){throw 'Missing signature attributed to translator'}
 
 # A transport outage must not be reported as an app exit.
 function Invoke-StrideAdb {

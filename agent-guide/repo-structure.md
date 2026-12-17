@@ -6,6 +6,10 @@ Start with [README.md](../README.md) for setup and usage. [FINDINGS.md](../FINDI
 | --- | --- |
 | Windows launcher and CLI | [Start.cmd](../Start.cmd), [main.rs](../src/main.rs), [desktop.rs](../src/desktop.rs) |
 | Profile, sensitivity, normalized HUD points and contact state | [stride.toml](../stride.toml), [input.rs](../src/input.rs) |
+| MAX layout and drag editor | [Built-in defaults](../profiles/default-max.toml), [layout.rs](../src/layout.rs), [editor.rs](../src/desktop/editor.rs). Local saves go to ignored `profiles/free-fire-max.toml`. |
+| F8 comparison and interactive report | [incidents.py](../scripts/incidents.py), [incident-chart.js](../scripts/incident-chart.js) |
+| Manual MAX capture | [Desktop](../src/desktop.rs) starts the session. [Backend](../src/backend.rs) checks exact foreground identity and geometry. [Session](../src/session.rs) manages the stream, focus watchdog and monitoring. The check-max command is read-only. |
+| Passive Android presentation sampling | [measure.ps1](../scripts/measure.ps1), [presentation.py](../scripts/presentation.py) |
 | Runtime lifecycle, cutout and lab identity checks | [backend.rs](../src/backend.rs), [device.ps1](../scripts/device.ps1), [display.ps1](../scripts/display.ps1), [stop.ps1](../scripts/stop.ps1) |
 | Free Fire MAX compatibility | [free-fire-max.ps1](../scripts/free-fire-max.ps1) with `-Action Status`, `Store`, `Launch`, passive `Observe`, `Exits` or isolated `Import`. See [exit classification](../scripts/max-exits.ps1), [Play file checks](../scripts/play-set.ps1) and [offline regression tests](../scripts/test-compatibility.ps1). |
 | Active session, bounded delivery and authenticated emulator gRPC | [session.rs](../src/session.rs), [transport.rs](../src/transport.rs) |

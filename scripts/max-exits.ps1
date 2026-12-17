@@ -32,6 +32,8 @@ function Get-StrideMaxExits {
         $flags=$signatures[$reporters[$reporter]]
         if($message -match 'Unsupported guest syscall number in PR_SET_SECCOMP'){$flags.unsupported=$true}
         if($message -match 'libndk_translation\.so'){$flags.bridge=$true}
+        if($message -match 'binary_translation/base/mmap_posix\.cc:\d+: CHECK failed'){$flags.mmap=$true}
+        if($message -match 'berberis::CodePool<.*>::Add\('){$flags.codePool=$true}
         if($message -match 'libunity\.so'){$flags.unity=$true}
         if($message -match 'SIGSEGV'){$flags.segv=$true}
     }
@@ -39,12 +41,14 @@ function Get-StrideMaxExits {
     foreach($line in $Info){
         if($line -match 'timestamp=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) pid=(\d+) '){
             $stamp=$Matches[1]; $number=$Matches[2]
-        }elseif($stamp -and $line -match 'process=com\.dts\.freefiremax (reason=\d+ \([A-Z_ ]+\) status=(\d+))\b'){
+        }elseif($stamp -and $line -match 'process=com\.dts\.freefiremax (reason=\d+ \([A-Z_ ()]+\)(?: subreason=\d+ \([A-Z_ ()]+\))? status=(\d+))\b'){
             $reason=$Matches[1]; $status=$Matches[2]
             $flags=$signatures[$number]
             $kind='No matching signature in retained crash log'
             $native=$reason -match '^reason=(2|5) '
-            if($native -and $status -eq '6' -and $flags.unsupported -and $flags.bridge){
+            if($native -and $status -eq '6' -and $flags.bridge -and $flags.mmap -and $flags.codePool){
+                $kind='ARM translator abort while mapping translated code. Memory allocation failure reason unavailable.'
+            }elseif($native -and $status -eq '6' -and $flags.unsupported -and $flags.bridge){
                 $kind='ARM translator abort: unsupported guest syscall in PR_SET_SECCOMP'
             }elseif($native -and $status -eq '11' -and $flags.segv -and $flags.bridge -and $flags.unity){
                 $kind='Native fault involving ARM translator and Unity'
@@ -53,4 +57,16 @@ function Get-StrideMaxExits {
             $stamp=$null
         }
     }
+}
+
+function ConvertTo-StrideMemoryRow {
+    param([int]$GamePid,[long]$Epoch,[string[]]$Lines)
+    $rss=$virtual=$available=$swap=$null
+    foreach($line in $Lines){
+        if($line -match "^\s*$GamePid\s+(\d+)\s+(\d+)\s+com\.dts\.freefiremax\s*$"){
+            $rss=$Matches[1]; $virtual=$Matches[2]
+        }elseif($line -match '^MemAvailable:\s+(\d+) kB'){$available=$Matches[1]}
+        elseif($line -match '^SwapFree:\s+(\d+) kB'){$swap=$Matches[1]}
+    }
+    if($rss -and $available -and $swap){"$Epoch,$GamePid,$rss,$virtual,$available,$swap"}
 }

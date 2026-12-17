@@ -1,5 +1,6 @@
 //! Wire-compatible subset of Android Emulator's emulator_controller.proto.
-use crate::input::Change;
+use crate::{input::Change, record::Trace};
+use std::time::Instant;
 use std::{
     fs,
     path::PathBuf,
@@ -28,8 +29,10 @@ struct Touch {
 }
 #[derive(prost::Message, Clone)]
 struct TouchEvent {
-    #[prost(message, repeated, tag = "1")]
-    touches: Vec<Touch>,
+    // The stream carries one change per message. One length-delimited item
+    // has the same protobuf encoding as a repeated field with one entry.
+    #[prost(message, optional, tag = "1")]
+    touch: Option<Touch>,
 }
 #[derive(prost::Message, Clone)]
 struct Input {
@@ -39,17 +42,53 @@ struct Input {
 fn encode(c: Change) -> Input {
     Input {
         touch: Some(TouchEvent {
-            touches: vec![Touch {
+            touch: Some(Touch {
                 x: c.x,
                 y: c.y,
                 id: c.slot as i32,
                 pressure: if c.phase == "up" { 0 } else { 512 },
                 expiration: 1,
-            }],
+            }),
         }),
     }
 }
+#[test]
+fn single_touch_is_wire_compatible() {
+    use prost::Message;
+    #[derive(Message, Clone)]
+    struct Repeated {
+        #[prost(message, repeated, tag = "1")]
+        touches: Vec<Touch>,
+    }
+    for phase in ["down", "move", "up"] {
+        let event = encode(Change {
+            phase,
+            slot: 2,
+            x: 1676,
+            y: 689,
+            ..Change::default()
+        })
+        .touch
+        .unwrap();
+        let received = Repeated::decode(event.encode_to_vec().as_slice()).unwrap();
+        assert_eq!(received.touches.len(), 1);
+        let finger = &received.touches[0];
+        assert_eq!(
+            (finger.id, finger.x, finger.y, finger.pressure),
+            (2, 1676, 689, if phase == "up" { 0 } else { 512 })
+        );
+    }
+}
 pub fn discovery() -> Result<(u32, u16, String), String> {
+    discover_device("Stride")
+}
+pub fn max_device() -> Result<(u32, u16, String), String> {
+    discover_device("Stride37")
+}
+pub fn editor_pid() -> Result<u32, String> {
+    discovery().or_else(|_| max_device()).map(|d| d.0)
+}
+fn discover_device(avd: &str) -> Result<(u32, u16, String), String> {
     let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("No local app data")?)
         .join(r"Temp\avd\running");
     for file in fs::read_dir(dir)
@@ -77,26 +116,28 @@ pub fn discovery() -> Result<(u32, u16, String), String> {
                 .find(|(k, _)| k.trim() == key)
                 .map(|(_, v)| v.trim())
         };
-        if get("avd.name") != Some("Stride") || get("port.serial") != Some("5580") {
+        if get("avd.name") != Some(avd) || get("port.serial") != Some("5580") {
             continue;
         }
         if let (Some(port), Some(token)) = (
             get("grpc.port").and_then(|s| s.parse().ok()),
             get("grpc.token").filter(|s| !s.is_empty()),
         ) {
-            return Ok((pid, port, token.into()));
+            if port == 8559 {
+                return Ok((pid, port, token.into()));
+            }
         }
     }
     Err("Stride not found or token auth missing".into())
 }
 
 pub struct Link {
-    pub send: mpsc::Sender<Change>,
+    pub send: mpsc::Sender<(Change, u64, Instant)>,
     pub ready: Arc<AtomicBool>,
-    worker: Option<std::thread::JoinHandle<()>>,
+    worker: Option<std::thread::JoinHandle<bool>>,
 }
 impl Link {
-    pub fn open(port: u16, token: String) -> Self {
+    pub fn open(port: u16, token: String, trace: Option<Trace>) -> Self {
         let (send, rx) = mpsc::channel(2048);
         let ready = Arc::new(AtomicBool::new(false));
         let status = ready.clone();
@@ -105,11 +146,12 @@ impl Link {
                 .enable_all()
                 .build()
                 .unwrap();
-            let result = rt.block_on(stream(port, token, rx, &status));
+            let result = rt.block_on(stream(port, token, rx, &status, trace));
             status.store(false, Ordering::Release);
             if result.is_err() {
                 eprintln!("Emulator stream unavailable or disconnected")
             }
+            result.is_ok()
         });
         Self {
             send,
@@ -120,24 +162,25 @@ impl Link {
     pub fn connected(&self) -> bool {
         self.ready.load(Ordering::Acquire) && !self.send.is_closed()
     }
-    pub fn close(mut self) {
+    pub fn close(mut self) -> bool {
         drop(self.send);
         if let Some(w) = self.worker.take() {
             for _ in 0..40 {
                 if w.is_finished() {
-                    let _ = w.join();
-                    break;
+                    return w.join().unwrap_or(false);
                 }
                 std::thread::sleep(Duration::from_millis(10))
             }
         }
+        false
     }
 }
 async fn stream(
     port: u16,
     token: String,
-    rx: mpsc::Receiver<Change>,
+    rx: mpsc::Receiver<(Change, u64, Instant)>,
     ready: &AtomicBool,
+    trace: Option<Trace>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let channel = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))?
         .connect_timeout(Duration::from_secs(3))
@@ -158,7 +201,12 @@ async fn stream(
         )
         .await?;
     grpc.ready().await?;
-    let mut request = Request::new(ReceiverStream::new(rx).map(encode));
+    let mut request = Request::new(ReceiverStream::new(rx).map(move |(c, seq, queued)| {
+        if let Some(t) = &trace {
+            t.dequeued(seq, c, queued)
+        }
+        encode(c)
+    }));
     request.metadata_mut().insert("authorization", auth);
     ready.store(true, Ordering::Release);
     let _: tonic::Response<()> = grpc

@@ -1,0 +1,12 @@
+# Viewport fractions. Radius is relative to height. Region is full width/height.
+anchor = [0.72, 0.5526]
+region = [0.40, 0.84]
+stick = [0.14, 0.84]
+radius = 0.058
+fire = [0.8733, 0.6381]
+scope = [0.9727, 0.5656]
+gain = [0.45, 0.28]
+drag_fire = true
+fire_gain = [0.45, 0.45]
+# Forward, left, backward, right, primary, scope. Windows virtual key codes.
+keys = [87, 65, 83, 68, 1, 2]
